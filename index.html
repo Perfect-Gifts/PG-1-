@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Поймай настроение</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #faf6f7;
+      background-image: radial-gradient(rgba(195, 160, 175, 0.28) 1.2px, transparent 1.2px);
+      background-size: 20px 20px;
+      color: #3d2c35;
+      touch-action: none;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      overflow: hidden;
+      background:
+        radial-gradient(rgba(190, 150, 168, 0.22) 1.25px, transparent 1.25px) 0 0 / 22px 22px,
+        radial-gradient(circle at 18% 12%, rgba(255, 224, 234, 0.55), transparent 48%),
+        radial-gradient(circle at 84% 22%, rgba(255, 240, 222, 0.6), transparent 45%),
+        linear-gradient(180deg, #fffafc 0%, #f9f3f4 100%);
+      box-shadow: 0 0 40px rgba(120, 75, 95, 0.1);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #hud.hidden {
+      display: none;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #f0dde5;
+      box-shadow: 0 4px 14px rgba(120, 75, 95, 0.1);
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #9e7788;
+      text-transform: uppercase;
+    }
+
+    .combo-badge {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #f26c9a 0%, #c94b7d 100%);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .combo-badge.hidden {
+      display: none;
+    }
+
+    .hearts {
+      display: inline-flex;
+      gap: 4px;
+      font-size: 18px;
+    }
+
+    .heart.lost {
+      opacity: 0.2;
+      filter: grayscale(1);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(255, 248, 251, 0.8);
+      backdrop-filter: blur(6px);
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 370px;
+      background: #ffffff;
+      border-radius: 28px;
+      padding: 22px 18px;
+      text-align: center;
+      border: 3px solid #f5e1e9;
+      box-shadow: 0 18px 40px rgba(120, 75, 95, 0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title {
+      font-size: 23px;
+      font-weight: 900;
+      color: #3d2c35;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #7c5c6b;
+      line-height: 1.4;
+    }
+
+    .gameover-img {
+      width: 136px;
+      height: 156px;
+      object-fit: contain;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .stat-box {
+      background: #fdf5f8;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #9e7788;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 900;
+      color: #3d2c35;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 999px;
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(135deg, #f26c9a 0%, #c94b7d 100%);
+      box-shadow: 0 8px 20px rgba(201, 75, 125, 0.32);
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-pill">
+        <span class="hud-label">Счёт</span>
+        <span id="score-display">0</span>
+        <span id="combo-display" class="combo-badge hidden">x2</span>
+      </div>
+      <div class="hud-pill">
+        <div class="hearts" id="hearts-display">
+          <span class="heart">❤️</span>
+          <span class="heart">❤️</span>
+          <span class="heart">❤️</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+      <div class="card">
+        <h1 class="title">Поймай настроение</h1>
+        <p class="subtitle">Лови кофе, шопинг, сердечки и ромашки — и уворачивайся от тучек!</p>
+        <img id="start-preview-img" class="gameover-img" alt="Стикер" style="display:none;" />
+        <button id="start-btn" class="btn" type="button">Играть</button>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="overlay hidden">
+      <div class="card">
+        <h2 class="title">Игра окончена</h2>
+        <img id="gameover-sticker" class="gameover-img" alt="Проиграла" style="display:none;" />
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">Счёт</span>
+            <span class="stat-value" id="final-score">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Рекорд</span>
+            <span class="stat-value" id="best-score">0</span>
+          </div>
+        </div>
+        <button id="restart-btn" class="btn" type="button">Ещё раз</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. ВСТАВЬ СВОИ 3 СТИКЕРА ПРЯМО СЮДА
+      //    Можно вставить base64 ("data:image/png;base64,...")
+      //    или просто имя файла рядом с HTML ("neutral.png")
+      // ============================================================
+      const STICKER_SOURCES = {
+        neutral: "neutral.png", // <-- Нейтральная (как на фото)
+        happy:   "happy.png",   // <-- Рада
+        sad:     "sad.png"      // <-- Проиграла
+      };
+
+      const stickers = {
+        neutral: null,
+        happy: null,
+        sad: null
+      };
+
+      const startScreen = document.getElementById("start-screen");
+      const gameoverScreen = document.getElementById("gameover-screen");
+      const hud = document.getElementById("hud");
+      const scoreDisplay = document.getElementById("score-display");
+      const comboDisplay = document.getElementById("combo-display");
+      const heartsDisplay = document.getElementById("hearts-display");
+      const finalScoreEl = document.getElementById("final-score");
+      const bestScoreEl = document.getElementById("best-score");
+      const startBtn = document.getElementById("start-btn");
+      const restartBtn = document.getElementById("restart-btn");
+      const startPreviewImg = document.getElementById("start-preview-img");
+      const gameoverStickerEl = document.getElementById("gameover-sticker");
+
+      ["neutral", "happy", "sad"].forEach((mood) => {
+        const src = STICKER_SOURCES[mood];
+        if (!src) return;
+        const img = new Image();
+        img.onload = () => {
+          stickers[mood] = img;
+          if (mood === "neutral") {
+            startPreviewImg.src = src;
+            startPreviewImg.style.display = "block";
+          }
+        };
+        img.src = src;
+      });
+
+      function getCurrentSticker(mood) {
+        return stickers[mood] || stickers.neutral || stickers.happy || stickers.sad;
+      }
+
+      // ============================================================
+      // 2. Звуковые эффекты (Web Audio API)
+      // ============================================================
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playTone(freq, endFreq, duration, type = "sine", vol = 0.08) {
+        if (!audioCtx) return;
+        try {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + duration);
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      function playCatchSound(points) {
+        const base = 420 + points * 8;
+        playTone(base, base * 1.45, 0.14, "sine", 0.08);
+      }
+
+      function playHitSound() {
+        playTone(190, 85, 0.24, "triangle", 0.12);
+      }
+
+      // ============================================================
+      // 3. Canvas и настройки игры
+      // ============================================================
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+      let width = 0;
+      let height = 0;
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = rect.width;
+        height = rect.height;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        player.x = Math.max(player.width / 2, Math.min(width - player.width / 2, player.x || width / 2));
+        player.targetX = Math.max(player.width / 2, Math.min(width - player.width / 2, player.targetX || width / 2));
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+
+      const ITEM_TYPES = [
+        { id: "coffee", emoji: "☕", points: 10, weight: 30, size: 42, bad: false, color: "#9c6b4e" },
+        { id: "bag",    emoji: "🛍️", points: 15, weight: 25, size: 42, bad: false, color: "#d47294" },
+        { id: "heart",  emoji: "💖", points: 20, weight: 20, size: 42, bad: false, color: "#e85d88" },
+        { id: "daisy",  emoji: "🌼", points: 25, weight: 12, size: 42, bad: false, color: "#e5a93b" },
+        { id: "cloud",  emoji: "⛈️", points: 0,  weight: 22, size: 46, bad: true,  color: "#5b6275" }
+      ];
+
+      function pickItemType() {
+        const total = ITEM_TYPES.reduce((s, t) => s + t.weight, 0);
+        let r = Math.random() * total;
+        for (const t of ITEM_TYPES) {
+          r -= t.weight;
+          if (r <= 0) return t;
+        }
+        return ITEM_TYPES[0];
+      }
+
+      const player = {
+        x: 0,
+        targetX: 0,
+        width: 112,
+        height: 138,
+        mood: "neutral",
+        moodTimer: 0,
+        tilt: 0,
+        bobPhase: 0,
+        jumpOffset: 0,
+        jumpVel: 0,
+        shakeTimer: 0
+      };
+
+      let gameRunning = false;
+      let score = 0;
+      let combo = 0;
+      let lives = 3;
+      let bestScore = parseInt(localStorage.getItem("sticker_game_best") || "0", 10) || 0;
+      let elapsedTime = 0;
+      let spawnTimer = 0;
+      let items = [];
+      let popups = [];
+      let particles = [];
+
+      // Управление: мышь / тач / клавиатура
+      const keys = { left: false, right: false };
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+      });
+      window.addEventListener("keyup", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+        if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+      });
+
+      function setPointerX(clientX) {
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        player.targetX = Math.max(player.width / 2, Math.min(width - player.width / 2, x));
+      }
+
+      canvas.addEventListener("mousemove", (e) => {
+        if (gameRunning) setPointerX(e.clientX);
+      });
+      canvas.addEventListener("touchstart", (e) => {
+        if (gameRunning && e.touches[0]) setPointerX(e.touches[0].clientX);
+      }, { passive: true });
+      canvas.addEventListener("touchmove", (e) => {
+        if (gameRunning && e.touches[0]) setPointerX(e.touches[0].clientX);
+      }, { passive: true });
+
+      function updateHUD() {
+        scoreDisplay.textContent = String(score);
+        if (combo >= 2) {
+          comboDisplay.textContent = `x${Math.min(combo, 5)}`;
+          comboDisplay.classList.remove("hidden");
+        } else {
+          comboDisplay.classList.add("hidden");
+        }
+        heartsDisplay.querySelectorAll(".heart").forEach((el, idx) => {
+          el.classList.toggle("lost", idx >= lives);
+        });
+      }
+
+      function addPopup(x, y, text, color) {
+        popups.push({ x, y, text, color, vy: -58, alpha: 1 });
+      }
+
+      function addBurst(x, y, color, count = 8) {
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const speed = 70 + Math.random() * 110;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 3 + Math.random() * 3.5,
+            color,
+            alpha: 1
+          });
+        }
+      }
+
+      function startGame() {
+        ensureAudio();
+        resizeCanvas();
+        gameRunning = true;
+        score = 0;
+        combo = 0;
+        lives = 3;
+        elapsedTime = 0;
+        spawnTimer = 0.25;
+        items = [];
+        popups = [];
+        particles = [];
+        player.x = width / 2;
+        player.targetX = width / 2;
+        player.mood = "neutral";
+        player.moodTimer = 0;
+        player.tilt = 0;
+        player.jumpOffset = 0;
+        player.jumpVel = 0;
+        player.shakeTimer = 0;
+        updateHUD();
+        startScreen.classList.add("hidden");
+        gameoverScreen.classList.add("hidden");
+        hud.classList.remove("hidden");
+      }
+
+      function endGame() {
+        gameRunning = false;
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem("sticker_game_best", String(bestScore));
+        }
+        finalScoreEl.textContent = String(score);
+        bestScoreEl.textContent = String(bestScore);
+        const sadImg = getCurrentSticker("sad");
+        if (sadImg && sadImg.src) {
+          gameoverStickerEl.src = sadImg.src;
+          gameoverStickerEl.style.display = "block";
+        } else {
+          gameoverStickerEl.style.display = "none";
+        }
+        hud.classList.add("hidden");
+        gameoverScreen.classList.remove("hidden");
+      }
+
+      startBtn.addEventListener("click", startGame);
+      restartBtn.addEventListener("click", startGame);
+
+      function update(dt) {
+        elapsedTime += dt;
+        player.bobPhase += dt * 4.2;
+
+        // Клавиатура
+        const moveSpeed = 380;
+        if (keys.left) player.targetX -= moveSpeed * dt;
+        if (keys.right) player.targetX += moveSpeed * dt;
+        player.targetX = Math.max(player.width / 2, Math.min(width - player.width / 2, player.targetX));
+
+        // Плавное движение и наклон
+        const dx = player.targetX - player.x;
+        player.x += dx * Math.min(1, dt * 14);
+        player.tilt = Math.max(-0.18, Math.min(0.18, dx * 0.0025));
+
+        if (player.moodTimer > 0) {
+          player.moodTimer -= dt;
+          if (player.moodTimer <= 0) player.mood = "neutral";
+        }
+        if (player.shakeTimer > 0) {
+          player.shakeTimer = Math.max(0, player.shakeTimer - dt);
+        }
+        if (player.jumpOffset > 0 || player.jumpVel !== 0) {
+          player.jumpOffset += player.jumpVel * dt;
+          player.jumpVel -= 520 * dt;
+          if (player.jumpOffset <= 0) {
+            player.jumpOffset = 0;
+            player.jumpVel = 0;
+          }
+        }
+
+        // Спавн предметов
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          const t = pickItemType();
+          const speedBoost = Math.min(190, elapsedTime * 4.5);
+          items.push({
+            ...t,
+            x: t.size / 2 + Math.random() * Math.max(20, width - t.size),
+            y: -t.size,
+            vy: 175 + Math.random() * 85 + speedBoost,
+            rot: (Math.random() - 0.5) * 0.4,
+            vrot: (Math.random() - 0.5) * 1.4
+          });
+          spawnTimer = Math.max(0.36, 0.92 - elapsedTime * 0.012);
+        }
+
+        // Обновление предметов и столкновений
+        const pTop = height - 14 - player.height + 16;
+        const pBottom = height - 14;
+        const pHalfW = player.width * 0.4;
+
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          it.y += it.vy * dt;
+          it.rot += it.vrot * dt;
+
+          const inX = Math.abs(it.x - player.x) < pHalfW + it.size * 0.35;
+          const inY = it.y + it.size * 0.35 > pTop && it.y - it.size * 0.35 < pBottom;
+
+          if (inX && inY) {
+            if (it.bad) {
+              lives -= 1;
+              combo = 0;
+              player.mood = "sad";
+              player.moodTimer = 0.7;
+              player.shakeTimer = 0.34;
+              playHitSound();
+              addPopup(it.x, it.y - 12, "−1 ❤️", "#5b6275");
+              addBurst(it.x, it.y, "#9ca3af", 12);
+              updateHUD();
+              items.splice(i, 1);
+              if (lives <= 0) {
+                endGame();
+                return;
+              }
+            } else {
+              combo += 1;
+              const mult = Math.min(combo, 5);
+              const gained = it.points * mult;
+              score += gained;
+              player.mood = "happy";
+              player.moodTimer = 0.55;
+              player.jumpVel = 165;
+              playCatchSound(it.points);
+              addPopup(
+                it.x,
+                it.y - 16,
+                mult > 1 ? `+${gained} x${mult}` : `+${gained}`,
+                it.color
+              );
+              addBurst(it.x, it.y, it.color, 9);
+              updateHUD();
+              items.splice(i, 1);
+            }
+          } else if (it.y > height + it.size) {
+            items.splice(i, 1);
+          }
+        }
+
+        // Частицы
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 260 * dt;
+          p.alpha -= dt * 1.9;
+          if (p.alpha <= 0) particles.splice(i, 1);
+        }
+
+        // Всплывающие очки
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.y += pop.vy * dt;
+          pop.alpha -= dt * 1.45;
+          if (pop.alpha <= 0) popups.splice(i, 1);
+        }
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+
+        // Падающие предметы
+        for (const it of items) {
+          ctx.save();
+          ctx.translate(it.x, it.y);
+          ctx.rotate(it.rot);
+          ctx.font = `${it.size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(93, 56, 73, 0.2)";
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 4;
+          ctx.fillText(it.emoji, 0, 0);
+          ctx.restore();
+        }
+
+        // Стикер-героиня
+        const img = getCurrentSticker(player.mood);
+        const bobY = Math.sin(player.bobPhase) * 3.5;
+        const shakeX = player.shakeTimer > 0 ? Math.sin(player.shakeTimer * 55) * 6 : 0;
+        const drawX = player.x + shakeX;
+        const drawY = height - 14 - player.height + bobY - player.jumpOffset;
+
+        ctx.save();
+        ctx.translate(drawX, drawY + player.height * 0.85);
+        ctx.rotate(player.tilt);
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(
+            img,
+            -player.width / 2,
+            -player.height * 0.85,
+            player.width,
+            player.height
+          );
+        }
+        ctx.restore();
+
+        // Частицы
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Всплывающие очки
+        for (const pop of popups) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pop.alpha);
+          ctx.font = "800 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+          ctx.textAlign = "center";
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "#ffffff";
+          ctx.strokeText(pop.text, pop.x, pop.y);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        }
+      }
+
+      let lastTime = 0;
+      function loop(timestamp) {
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0);
+        lastTime = timestamp;
+        if (gameRunning) {
+          update(dt);
+          draw();
+        }
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener("load", () => {
+        resizeCanvas();
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
